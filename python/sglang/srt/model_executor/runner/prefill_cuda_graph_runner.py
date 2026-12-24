@@ -526,7 +526,17 @@ class PrefillCudaGraphRunner(BaseCudaGraphRunner):
             model_runner.model_config.hf_config
         )
         self._qwen_bcg_hc_sidechannel = qwen_bcg and not model_runner.is_draft_worker
-        self._qwen_bcg_mtp_draft = qwen_bcg and model_runner.is_draft_worker
+        # The MTP draft cannot replay images: its hidden states are padded to the
+        # bucket, the image embeddings are not. Under attention DP it follows the
+        # target's vote, so the target keeps images eager there too; otherwise
+        # only the ranks with images would leave the graph.
+        self._qwen_bcg_text_only = qwen_bcg and (
+            model_runner.is_draft_worker
+            or (
+                get_parallel().attn_dp_enabled
+                and model_runner.spec_algorithm.is_eagle()
+            )
+        )
         self.prefer_eager_mixed_prefill = (
             self.prefill_backend_name == Backend.BREAKABLE
             and get_parallel().attn_dp_enabled
@@ -1651,9 +1661,7 @@ class PrefillCudaGraphRunner(BaseCudaGraphRunner):
             batch_size, num_tokens, prefix_lens, contains_mm_inputs
         ):
             return False
-        if contains_mm_inputs and (
-            self._qwen_bcg_hc_sidechannel or self._qwen_bcg_mtp_draft
-        ):
+        if contains_mm_inputs and self._qwen_bcg_text_only:
             return False
         # Full replay bypasses forward_extend's Python image-mask guard.
         # Keep FA4 multimodal prefill eager until its full-graph path is

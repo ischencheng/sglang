@@ -22,7 +22,7 @@ class TestMultimodalPiecewiseCudaGraph(CustomTestCase):
         runner = PrefillCudaGraphRunner.__new__(PrefillCudaGraphRunner)
         runner._is_full_backend = False
         runner._qwen_bcg_hc_sidechannel = False
-        runner._qwen_bcg_mtp_draft = False
+        runner._qwen_bcg_text_only = False
         runner.enable_lora = False
         runner._capture_chunked_prefix = False
         runner.prefill_backend_name = backend
